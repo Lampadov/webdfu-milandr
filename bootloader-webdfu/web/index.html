@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebDFU</title>
+<style>
+:root{color-scheme:light dark;accent-color:#e76b14}
+body{max-width:640px;margin:32px auto;padding:0 16px;font:16px/1.5 system-ui}
+header{display:flex;justify-content:space-between;border-bottom:2px solid #e76b14}a{color:#e76b14}
+.step{margin:24px 0}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+button{font:inherit;border:1px solid #999;border-radius:6px;padding:10px 16px}.pri{background:#e76b14;color:white;border:0}:disabled{opacity:.5}
+.drop{display:block;border:1px dashed #999;padding:18px}
+progress{width:100%}.ok{color:#3a6}.err{color:#e66}aside{border-top:1px solid #999;font-size:13px;padding-top:12px}
+</style>
+<header><b>МИЛАНДР</b><span>К1986ВЕ9х · WebDFU</span></header>
+<h1>Прошивка по USB</h1>
+
+<section class="step"><b>1 · Соединение с платой</b><div class="row"><button class="pri" id="bConn">Подключить</button><span id="st" role="status">Нет соединения с платой</span></div></section>
+<section class="step"><b>2 · Файл программы</b><label class="drop" id="drop"><input type="file" hidden id="file" accept=".hex,.bin"><span id="dropT">HEX / BIN · выбор файла (можно перетащить файл)</span></label></section>
+<section class="step">
+<b>3 · Прошивка</b>
+<div><label><input type="checkbox" id="stay"> Остаться в DFU после записи</label></div>
+<div class="row"><button class="pri" id="bWrite" disabled>Записать</button><button id="bRead" disabled>Скачать прошивку</button><button id="bRun" disabled>Запустить программу</button></div>
+<progress id="bar" max="100" value="0" aria-label="Выполнение"></progress><p class="msg" id="msg" role="status"></p>
+</section>
+<aside>
+<p>Двойное нажатие RESET вызывает загрузчик.</p>
+<p>Пользовательская программа: адрес сборки <b>0x08000000</b>, размер не более <b>112 Кбайт</b>.
+Загрузчик: последние <b>16 Кбайт</b> Flash-памяти.</p>
+<p><b>Не отключать питание во время записи.</b></p>
+<p>Консоль (dfu-util):<br><code>dfu-util -d cafe:7777 -a 0 -D app.bin</code></p>
+<a href="https://support.milandr.ru/">Поддержка</a>
+</aside>
+<script>(()=>{
+const VID=0xCAFE,PID=0x7777,ITF=1,BASE=0x08000000,END=0x0801C000,XFER=4096;
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+let dev,image,busy=false,selection=0;
+function msg(text='',kind=''){ $('msg').textContent=text;$('msg').className='msg '+kind; }
+function progress(n){$('bar').value=n;}
+function refresh(){
+  $('st').textContent=dev?'Плата подключена по USB':'Нет соединения с платой';$('st').className=dev?'ok':'';
+
+  $('bConn').disabled=busy||!!dev||!navigator.usb;
+  $('bWrite').disabled=busy||!dev||!image;
+  $('bRead').disabled=$('bRun').disabled=$('stay').disabled=busy||!dev;
+  $('file').disabled=busy;
+}
+function parseHex(text){
+  let upper=0,lo=Infinity,hi=0,eof=false;
+  const img=new Uint16Array(END-BASE);
+  for(const raw of text.split(/\r?\n/)){
+    const line=raw.trim();if(!line)continue;
+    if(eof||!/^:([0-9a-f]{2}){5,}$/i.test(line))throw Error('Неверный файл');
+    const b=line.slice(1).match(/../g).map(h=>parseInt(h,16));
+    if(b.length!==b[0]+5||(b.reduce((a,c)=>a+c,0)&255))throw Error('Неверный файл');
+    const n=b[0],off=b[1]*256+b[2],type=b[3],data=b.slice(4,4+n);
+    if(type===0){const a=upper+off;if(off+n>65536||a<BASE||a+n>END)throw Error('Неверный файл');for(let i=0;i<n;i++){const p=a-BASE+i;if(img[p]&&img[p]!==data[i]+1)throw Error('Неверный файл');img[p]=data[i]+1;}if(n){lo=Math.min(lo,a);hi=Math.max(hi,a+n);}}
+    else if(type===1){if(n||off)throw Error('Неверный файл');eof=true;}
+    else if(type===2||type===4){if(n!==2||off)throw Error('Неверный файл');upper=(data[0]*256+data[1])*(type===2?16:65536);}
+    else if((type!==3&&type!==5)||n!==4||off)throw Error('Неверный файл');
+  }
+  if(!eof||lo!==BASE||hi>END)throw Error('Неверный файл');
+  return Uint8Array.from(img.subarray(0,hi-BASE),v=>v-1); // unseen zero becomes FF
+}
+function check(img){
+  if(img.length<40||img.length>END-BASE)throw Error('Неверный файл');
+  const v=new DataView(img.buffer,img.byteOffset,img.byteLength),w=i=>v.getUint32(i*4,true),sp=w(0),r=w(1);
+  if(sp<0x20000100||sp>0x20008000||(sp&7)||!(r&1)||(r&~1)<BASE+40||(r&~1)>BASE+img.length-2)throw Error('Неверный файл');
+  const empty=i=>w(i)===0||w(i)===0xffffffff;
+  if(!empty(7)||(empty(9)?!empty(8):w(9)<40||w(9)>END-BASE))throw Error('Неверный файл');
+  return img;
+}
+async function pick(f){
+  if(busy)return;const id=++selection;image=null;refresh();progress(0);msg();
+  try{
+    const bytes=/\.hex$/i.test(f.name)?parseHex(await f.text()):new Uint8Array(await f.arrayBuffer());
+    if(id!==selection||busy)return;
+    image=check(bytes);
+    $('dropT').textContent=f.name+' · '+image.length+' байт';
+  }catch(e){if(id!==selection)return;msg(e.message,'err');}
+  refresh();
+}
+$('file').onchange=e=>{if(e.target.files[0])pick(e.target.files[0]);};
+$('drop').ondragover=e=>e.preventDefault();
+$('drop').ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])pick(e.dataTransfer.files[0]);};
+function crc32(bytes){let c=-1;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1));}return(c^-1)>>>0;}
+// Число задаёт длину ответа IN. Буфер передаём как данные OUT.
+async function control(req,value=0,data=new Uint8Array(0),type='class'){
+  const setup={requestType:type,recipient:'interface',request:req,value,index:ITF};
+  const r=await (typeof data==='number'?dev.controlTransferIn(setup,data):dev.controlTransferOut(setup,data));
+  if(r.status!=='ok')throw Error('USB: '+r.status);
+  return r.data;
+}
+async function status(){
+  const v=await control(3,0,6);
+  if(!v||v.byteLength<6)throw Error('DFU');
+  return [v.getUint8(0),v.getUint8(4),v.getUint32(1,true)&0xffffff];
+}
+async function reset(){
+  if((await status())[1]===10)await control(4);
+  await control(6); // ABORT resets both TinyUSB and flash_writer, including after CLRSTATUS.
+}
+async function wait(){
+  const deadline=Date.now()+15000;
+  for(;;){
+    const [error,state,poll]=await status();if(error||state===10)throw Error('DFU: '+error);
+    if(state===5||state===8||state===2)return state;
+    if(Date.now()>=deadline)throw Error('Тайм-аут DFU');
+    await sleep(Math.min(Math.max(poll,5),1000));
+  }
+}
+async function open(d){
+  await d.open();
+  try{if(!d.configuration)await d.selectConfiguration(1);await d.claimInterface(ITF);dev=d;await reset();}
+  catch(e){if(dev===d)dev=null;await d.close().catch(()=>{});throw e;}
+  refresh();
+}
+$('bConn').onclick=async()=>{try{await open(await navigator.usb.requestDevice({filters:[{vendorId:VID,productId:PID}]}));msg();}catch(e){if(e.name!=='NotFoundError')msg(e.message,'err');refresh();}};
+$('bWrite').onclick=async()=>{
+  const bytes=image,stay=$('stay').checked;busy=true;++selection;refresh();progress(0);msg('Запись…');
+  try{
+    await reset();
+    // До записи передаём длину, CRC и команду, что сделать после обновления.
+    const exp=new DataView(new ArrayBuffer(8));exp.setUint32(0,bytes.length,true);exp.setUint32(4,crc32(bytes),true);
+    await control(0x40,stay?1:0,exp.buffer,'vendor');
+    const n=Math.ceil(bytes.length/XFER);
+    for(let b=0;b<n;b++){
+      await control(1,b,bytes.subarray(b*XFER,(b+1)*XFER));
+      if(await wait()!==5)throw Error('DFU');
+      progress((b+1)*95/n);
+    }
+    await control(1,n);
+    const state=await wait();
+    if(state!==2&&(stay||state!==8))throw Error('DFU');
+    progress(100);msg(stay?'Записано. Устройство осталось в DFU.':'Готово. Запуск…','ok');
+    if(!stay)await sleep(500);
+  }catch(e){progress(0);msg(e.message+' · Возможна повторная запись','err');}
+  busy=false;refresh();
+};
+$('bRead').onclick=async()=>{
+  busy=true;++selection;refresh();progress(0);msg('Чтение…');
+  try{
+    await reset();
+    const parts=[];let size=0;
+    // Пустой блок завершает запись, в том числе после целого числа полных блоков.
+    for(let block=0;;block++){
+      const data=await control(2,block,XFER);
+      if(!data||data.byteLength>XFER||size+data.byteLength>END-BASE)throw Error('Неверный ответ DFU');
+      parts.push(data);size+=data.byteLength;
+      if(data.byteLength<XFER)break;
+    }
+    if(!size)throw Error('В памяти нет подтверждённой прошивки');
+    const url=URL.createObjectURL(new Blob(parts,{type:'application/octet-stream'}));
+    const link=document.createElement('a');link.href=url;link.download='firmware.bin';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    progress(100);msg('Считано '+size+' байт','ok');
+  }catch(e){msg(e.message,'err');}
+  busy=false;refresh();
+};
+$('bRun').onclick=async()=>{
+  busy=true;refresh();
+  try{await control(0,1000);msg('Запуск запрошен');await sleep(500);}
+  catch(e){msg(e.message,'err');}
+  busy=false;refresh();
+};
+if(navigator.usb){
+  const ours=d=>d.vendorId===VID&&d.productId===PID;
+  const report=e=>msg(e.message,'err');
+  const auto=d=>{if(d&&!dev&&!busy&&ours(d))return open(d).catch(report);};
+  navigator.usb.addEventListener('disconnect',e=>{if(e.device===dev){dev=null;refresh();}});
+  navigator.usb.addEventListener('connect',e=>auto(e.device));
+  navigator.usb.getDevices().then(ds=>auto(ds.find(ours))).catch(report);
+}else msg('WebUSB недоступен','err');
+refresh();
+})()</script>
+</html>

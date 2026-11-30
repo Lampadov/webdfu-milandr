@@ -1,0 +1,19 @@
+{
+  "bootloader_flash_bytes": 7768,
+  "stub_bytes": 32,
+  "ram_static_bytes": 8948,
+  "stack_reserved_bytes": 2048,
+  "total_flash_bytes": 7800,
+  "fits_16_kib": true,
+  "fits_8_kib": true,
+  "ram_entry_points": {
+    "boot_flash_erase": "0x20000000",
+    "boot_flash_word": "0x2000008c",
+    "boot_flash_cache": "0x20000100",
+    "DELAY_PROGRAM_WaitLoopsAsm": "0x20000120"
+  },
+  "flash_headroom_bytes": 392,
+  "minimum_headroom_bytes": 256,
+  "compiler": "GNU Arm, not Keil ARMCC",
+  "hardware_validated": false
+}

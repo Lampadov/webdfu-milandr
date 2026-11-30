@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="362" viewBox="0 0 800 362">
+  <title>Векторы HelloW до и после записи</title>
+  <desc>Адрес входа в HelloW, 0x0800015D, сохраняется из слова 1 в слово 7. Во Flash слово 1 ведёт в загрузчик. Слово 8 содержит CRC, слово 9 содержит длину 1608 байт.</desc>
+  <rect width="800" height="362" fill="white" />
+  <rect x="4" y="4" width="292" height="96" rx="8" fill="#ecf3f5" />
+  <rect x="504" y="4" width="292" height="96" rx="8" fill="#faecdb" />
+  <text x="20" y="35" font-size="21" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">BIN · слово 1</text>
+  <text x="20" y="76" font-size="26" font-weight="bold" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#173848" text-anchor="start">0x0800015D</text>
+  <text x="520" y="35" font-size="21" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">Flash · слово 7</text>
+  <text x="520" y="76" font-size="26" font-weight="bold" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#173848" text-anchor="start">0x0800015D</text>
+  <text x="400" y="35" font-size="17" font-weight="normal" font-family="DejaVu Sans, Arial, sans-serif" fill="#995018" text-anchor="middle">Тот же адрес</text>
+  <line x1="296" y1="63" x2="493" y2="63" stroke="#995018" stroke-width="3" />
+  <polygon points="504,63 493,69 493,57" fill="#995018" />
+  <text x="12" y="143" font-size="19" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">Слово</text>
+  <text x="130" y="143" font-size="19" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">Адрес во Flash</text>
+  <text x="361" y="143" font-size="19" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">После завершения записи</text>
+  <rect x="4" y="154" width="792" height="38" rx="8" fill="#ecf3f5" />
+  <text x="18" y="180" font-size="20" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">0</text>
+  <text x="130" y="180" font-size="20" font-weight="normal" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#173848" text-anchor="start">0x08000000</text>
+  <text x="361" y="180" font-size="19" font-weight="normal" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">0x20000668  ·  начальный стек HelloW</text>
+  <text x="18" y="220" font-size="20" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">1</text>
+  <text x="130" y="220" font-size="20" font-weight="normal" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#173848" text-anchor="start">0x08000004</text>
+  <text x="361" y="220" font-size="19" font-weight="normal" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">Вход в загрузчик</text>
+  <rect x="4" y="234" width="792" height="38" rx="8" fill="#faecdb" />
+  <text x="18" y="260" font-size="20" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">7</text>
+  <text x="130" y="260" font-size="20" font-weight="normal" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#173848" text-anchor="start">0x0800001C</text>
+  <text x="361" y="260" font-size="19" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">0x0800015D  ·  вход в HelloW</text>
+  <text x="18" y="300" font-size="20" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">8</text>
+  <text x="130" y="300" font-size="20" font-weight="normal" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#173848" text-anchor="start">0x08000020</text>
+  <text x="361" y="300" font-size="19" font-weight="normal" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">Контрольная сумма образа</text>
+  <rect x="4" y="314" width="792" height="38" rx="8" fill="#ecf3f5" />
+  <text x="18" y="340" font-size="20" font-weight="bold" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">9</text>
+  <text x="130" y="340" font-size="20" font-weight="normal" font-family="DejaVu Sans Mono, Consolas, monospace" fill="#173848" text-anchor="start">0x08000024</text>
+  <text x="361" y="340" font-size="19" font-weight="normal" font-family="DejaVu Sans, Arial, sans-serif" fill="#173848" text-anchor="start">Длина образа в байтах (1608)</text>
+</svg>

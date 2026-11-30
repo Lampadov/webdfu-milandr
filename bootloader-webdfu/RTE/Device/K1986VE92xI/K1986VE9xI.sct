@@ -1,0 +1,26 @@
+; 0x08000000 - первые 32 байта с вектором сброса, см. boot_stub.c.
+; 0x0801C000 - загрузчик WebDFU, максимум 16 КиБ.
+
+LR_STUB 0x08000000 0x00000020  {
+    ER_STUB 0x08000000 0x00000020  {
+        boot_stub.o (BOOT_STUB)
+    }
+}
+
+LR_IROM1 0x0801C000 0x00004000  {
+    ER_IROM1 0x0801C000 0x00004000  {
+        *.o (RESET, +First)
+        *(InRoot$$Sections)
+        .ANY (+RO)
+        .ANY (+XO)
+        *.o (BOOT_FACTORY_READ, +Last)
+    }
+    RW_IRAM1 0x20000000 0x00008000  {
+        *.o (BOOT_FLASH_RAM)
+        *.o (EXECUTABLE_MEMORY_SECTION)
+        .ANY (+RW +ZI)
+    }
+}
+
+; У стартовых 32 байт свой участок Flash. Здесь проверяем размер самого загрузчика.
+ScatterAssert(LoadLength(LR_IROM1) <= 0x4000)

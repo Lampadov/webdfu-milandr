@@ -1,0 +1,16 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Keil generated build and local IDE state
+Objects/
+Listings/
+*.uvguix.*
+*.uvoptx
+
+# Combined firmware outputs
+/dist/
+
+# Local development dependencies
+node_modules/
+.venv/
